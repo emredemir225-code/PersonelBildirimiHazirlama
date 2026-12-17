@@ -75,7 +75,7 @@ namespace PersonelBildirimiHazirlama
                 var oncekiListe = BordroOku(_oncekiAyDosya);
                 var simdikiListe = BordroOku(_simdikiAyDosya);
 
-                // Karşılaştırma (Önceki ayda olup şimdiki ayda olmayanlar = Çıkan)
+                // Karşılaştırma
                 var simdikiAnahtarlar = simdikiListe.Select(x => x.Anahtar).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var oncekiAnahtarlar = oncekiListe.Select(x => x.Anahtar).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -139,7 +139,7 @@ namespace PersonelBildirimiHazirlama
                     ws.Cell("J11").Value = simdikiBrut;
                     ws.Cell("O11").Value = simdikiNet;
 
-                    // Göreve Başlayan Personel Bilgileri (Şablonda başlık 17. satırda, veriler 18. satırda)
+                    // Göreve Başlayan Personel Bilgileri (18. satırdan itibaren)
                     int girenBaslangicSatir = 18;
                     if (girenler.Count > 1)
                     {
@@ -153,9 +153,11 @@ namespace PersonelBildirimiHazirlama
                         ws.Cell(r, 2).Value = girenler[i].AdSoyad;
                     }
 
-                    // Görevden Ayrılan Personel Bilgileri (Yukarıda eklenen satır sayısına göre dinamik kayar)
+                    // Görevden Ayrılan Personel Bilgileri
                     int eklenenGirenSatir = Math.Max(0, girenler.Count - 1);
+                    int eklenenCikanSatir = Math.Max(0, cikanlar.Count - 1);
                     int cikanBaslangicSatir = 21 + eklenenGirenSatir;
+
                     if (cikanlar.Count > 1)
                     {
                         ws.Row(cikanBaslangicSatir).InsertRowsBelow(cikanlar.Count - 1);
@@ -168,8 +170,19 @@ namespace PersonelBildirimiHazirlama
                         ws.Cell(r, 2).Value = cikanlar[i].AdSoyad;
                     }
 
+                    // İmza / Görevli Bilgileri (Şablonda E25, H26, N26)
+                    int toplamKayma = eklenenGirenSatir + eklenenCikanSatir;
+
+                    if (!string.IsNullOrWhiteSpace(txtDuzenleyen.Text))
+                        ws.Cell(25 + toplamKayma, 5).Value = txtDuzenleyen.Text.Trim(); // E25
+
+                    if (!string.IsNullOrWhiteSpace(txtGerceklestirme.Text))
+                        ws.Cell(26 + toplamKayma, 8).Value = txtGerceklestirme.Text.Trim(); // H26
+
+                    if (!string.IsNullOrWhiteSpace(txtHarcamaYetkilisi.Text))
+                        ws.Cell(26 + toplamKayma, 14).Value = txtHarcamaYetkilisi.Text.Trim(); // N26
+
                     // Tarih damgasını güncelle
-                    int toplamKayma = eklenenGirenSatir + Math.Max(0, cikanlar.Count - 1);
                     ws.Cell(36 + toplamKayma, 17).Value = DateTime.Now;
 
                     wb.SaveAs(sfd.FileName);
@@ -190,9 +203,6 @@ namespace PersonelBildirimiHazirlama
             }
         }
 
-        /// <summary>
-        /// Bordro Excel dosyasındaki başlık satırını otomatik bulup TC/Ad-Soyad, Brüt Tahakkuk ve Ele Geçen tutarlarını okur.
-        /// </summary>
         private List<PersonelKaydi> BordroOku(string dosyaYolu)
         {
             var sonuc = new List<PersonelKaydi>();
@@ -260,7 +270,6 @@ namespace PersonelBildirimiHazirlama
                 });
             }
 
-            // Aynı kişi birden fazla satırda varsa birleştir
             return sonuc
                 .GroupBy(x => x.Anahtar, StringComparer.OrdinalIgnoreCase)
                 .Select(g => new PersonelKaydi
