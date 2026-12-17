@@ -17,7 +17,7 @@ namespace PersonelBildirimiHazirlama
         {
             public string Anahtar { get; set; } = ""; // TC Kimlik No veya Ad Soyad
             public string AdSoyad { get; set; } = "";
-            public decimal BrutTahakkuk { get; set; }
+            public decimal TahakkukTutari { get; set; }
             public decimal EleGecen { get; set; }
         }
 
@@ -89,16 +89,16 @@ namespace PersonelBildirimiHazirlama
                     .OrderBy(p => p.AdSoyad)
                     .ToList();
 
-                // Toplamlar
+                // Tahakkuk ve Ele Geçen Toplamları
                 int oncekiSayi = oncekiListe.Count;
-                decimal oncekiBrut = oncekiListe.Sum(x => x.BrutTahakkuk);
+                decimal oncekiTahakkuk = oncekiListe.Sum(x => x.TahakkukTutari);
                 decimal oncekiNet = oncekiListe.Sum(x => x.EleGecen);
 
                 int simdikiSayi = simdikiListe.Count;
-                decimal simdikiBrut = simdikiListe.Sum(x => x.BrutTahakkuk);
+                decimal simdikiTahakkuk = simdikiListe.Sum(x => x.TahakkukTutari);
                 decimal simdikiNet = simdikiListe.Sum(x => x.EleGecen);
 
-                decimal girenBrut = girenler.Sum(x => x.BrutTahakkuk);
+                decimal girenTahakkuk = girenler.Sum(x => x.TahakkukTutari);
                 decimal girenNet = girenler.Sum(x => x.EleGecen);
 
                 using var sfd = new SaveFileDialog
@@ -115,18 +115,22 @@ namespace PersonelBildirimiHazirlama
                 {
                     var ws = wb.Worksheet("CsEmployeeNoticeReport");
 
+                    // Birimi (D3)
+                    if (!string.IsNullOrWhiteSpace(txtBirim.Text))
+                        ws.Cell("D3").Value = txtBirim.Text.Trim();
+
                     // Dönem bilgisi (O5: Ay, O6: Yıl)
                     ws.Cell("O5").Value = DateTime.Now.Month;
                     ws.Cell("O6").Value = DateTime.Now.Year;
 
                     // Geçen Ay Personel Sayısı, Tahakkuk Toplamı, Ele Geçen Toplamı
                     ws.Cell("F8").Value = oncekiSayi;
-                    ws.Cell("J8").Value = oncekiBrut;
+                    ws.Cell("J8").Value = oncekiTahakkuk;
                     ws.Cell("O8").Value = oncekiNet;
 
                     // Bu Ay İçinde Giren
                     ws.Cell("F9").Value = girenler.Count;
-                    ws.Cell("J9").Value = girenBrut;
+                    ws.Cell("J9").Value = girenTahakkuk;
                     ws.Cell("O9").Value = girenNet;
 
                     // Bu Ay İçinde Çıkan
@@ -136,51 +140,57 @@ namespace PersonelBildirimiHazirlama
 
                     // Ödeme Yapılacak Personel (Şimdiki Ay)
                     ws.Cell("F11").Value = simdikiSayi;
-                    ws.Cell("J11").Value = simdikiBrut;
+                    ws.Cell("J11").Value = simdikiTahakkuk;
                     ws.Cell("O11").Value = simdikiNet;
 
-                    // Göreve Başlayan Personel Bilgileri (18. satırdan itibaren)
+                    // GÖREVE BAŞLAYAN PERSONEL BİLGİLERİ (18. satırdan itibaren)
                     int girenBaslangicSatir = 18;
+                    int girenSatirSayisi = Math.Max(1, girenler.Count);
                     if (girenler.Count > 1)
                     {
                         ws.Row(girenBaslangicSatir).InsertRowsBelow(girenler.Count - 1);
                     }
-                    for (int i = 0; i < girenler.Count; i++)
+
+                    for (int i = 0; i < girenSatirSayisi; i++)
                     {
                         int r = girenBaslangicSatir + i;
-                        ws.Cell(r, 1).Value = i + 1;
+                        ws.Cell(r, 1).Value = i < girenler.Count ? i + 1 : null;
                         ws.Range(r, 2, r, 20).Merge();
-                        ws.Cell(r, 2).Value = girenler[i].AdSoyad;
+                        ws.Cell(r, 2).Value = i < girenler.Count ? girenler[i].AdSoyad : "";
+                        PersonelTabloSatiriBicimlendir(ws, r);
                     }
 
-                    // Görevden Ayrılan Personel Bilgileri
+                    // GÖREVDEN AYRILAN PERSONEL BİLGİLERİ
                     int eklenenGirenSatir = Math.Max(0, girenler.Count - 1);
                     int eklenenCikanSatir = Math.Max(0, cikanlar.Count - 1);
                     int cikanBaslangicSatir = 21 + eklenenGirenSatir;
+                    int cikanSatirSayisi = Math.Max(1, cikanlar.Count);
 
                     if (cikanlar.Count > 1)
                     {
                         ws.Row(cikanBaslangicSatir).InsertRowsBelow(cikanlar.Count - 1);
                     }
-                    for (int i = 0; i < cikanlar.Count; i++)
+
+                    for (int i = 0; i < cikanSatirSayisi; i++)
                     {
                         int r = cikanBaslangicSatir + i;
-                        ws.Cell(r, 1).Value = i + 1;
+                        ws.Cell(r, 1).Value = i < cikanlar.Count ? i + 1 : null;
                         ws.Range(r, 2, r, 20).Merge();
-                        ws.Cell(r, 2).Value = cikanlar[i].AdSoyad;
+                        ws.Cell(r, 2).Value = i < cikanlar.Count ? cikanlar[i].AdSoyad : "";
+                        PersonelTabloSatiriBicimlendir(ws, r);
                     }
 
                     // İmza / Görevli Bilgileri (Şablonda E25, H26, N26)
                     int toplamKayma = eklenenGirenSatir + eklenenCikanSatir;
 
                     if (!string.IsNullOrWhiteSpace(txtDuzenleyen.Text))
-                        ws.Cell(25 + toplamKayma, 5).Value = txtDuzenleyen.Text.Trim(); // E25
+                        ws.Cell(25 + toplamKayma, 5).Value = txtDuzenleyen.Text.Trim();
 
                     if (!string.IsNullOrWhiteSpace(txtGerceklestirme.Text))
-                        ws.Cell(26 + toplamKayma, 8).Value = txtGerceklestirme.Text.Trim(); // H26
+                        ws.Cell(26 + toplamKayma, 8).Value = txtGerceklestirme.Text.Trim();
 
                     if (!string.IsNullOrWhiteSpace(txtHarcamaYetkilisi.Text))
-                        ws.Cell(26 + toplamKayma, 14).Value = txtHarcamaYetkilisi.Text.Trim(); // N26
+                        ws.Cell(26 + toplamKayma, 14).Value = txtHarcamaYetkilisi.Text.Trim();
 
                     // Tarih damgasını güncelle
                     ws.Cell(36 + toplamKayma, 17).Value = DateTime.Now;
@@ -203,6 +213,22 @@ namespace PersonelBildirimiHazirlama
             }
         }
 
+        /// <summary>
+        /// Satır yüksekliğini 15 yapar, sola yaslar ve tüm sütunlara kenarlık ekler.
+        /// </summary>
+        private static void PersonelTabloSatiriBicimlendir(IXLWorksheet ws, int row)
+        {
+            ws.Row(row).Height = 15;
+            var satirAraligi = ws.Range(row, 1, row, 20);
+            satirAraligi.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+            satirAraligi.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+            satirAraligi.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            satirAraligi.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        }
+
+        /// <summary>
+        /// Bordro Excel dosyasındaki başlık satırını bulup TC/Ad-Soyad, Tahakkuk Tutarı ve Ele Geçen tutarlarını okur.
+        /// </summary>
         private List<PersonelKaydi> BordroOku(string dosyaYolu)
         {
             var sonuc = new List<PersonelKaydi>();
@@ -213,7 +239,7 @@ namespace PersonelBildirimiHazirlama
             int sonSutun = ws.LastColumnUsed()?.ColumnNumber() ?? 0;
 
             int baslikSatiri = -1;
-            int tcCol = -1, adSoyadCol = -1, adCol = -1, soyadCol = -1, brutCol = -1, netCol = -1;
+            int tcCol = -1, adSoyadCol = -1, adCol = -1, soyadCol = -1, tahakkukCol = -1, netCol = -1;
 
             for (int r = 1; r <= Math.Min(sonSatir, 20); r++)
             {
@@ -226,11 +252,30 @@ namespace PersonelBildirimiHazirlama
                     if (adSoyadCol == -1 && (h.Contains("ADISOYADI") || h.Contains("ADSOYAD"))) adSoyadCol = c;
                     if (adCol == -1 && (h == "ADI" || h == "AD")) adCol = c;
                     if (soyadCol == -1 && (h == "SOYADI" || h == "SOYAD")) soyadCol = c;
-                    if (brutCol == -1 && (h.Contains("BRUT") || h.Contains("TAHAKKUK"))) brutCol = c;
-                    if (netCol == -1 && (h.Contains("ELEGECEN") || h.Contains("NETODENEN") || h.Contains("NETTUTAR"))) netCol = c;
+
+                    // Öncelik TAHAKKUK içeren sütundadır (TOPLAM başlıklarını dışlar)
+                    if (tahakkukCol == -1 && h.Contains("TAHAKKUK") && !h.Contains("TOPLAM"))
+                        tahakkukCol = c;
+
+                    if (netCol == -1 && (h.Contains("ELEGECEN") || h.Contains("NETODENEN") || h.Contains("NETTUTAR")) && !h.Contains("TOPLAM"))
+                        netCol = c;
                 }
 
-                if ((adSoyadCol != -1 || (adCol != -1 && soyadCol != -1) || tcCol != -1) && (brutCol != -1 || netCol != -1))
+                // TAHAKKUK bulunamadıysa yedek olarak BRUT sütunu aranır
+                if (tahakkukCol == -1)
+                {
+                    for (int c = 1; c <= sonSutun; c++)
+                    {
+                        string h = NormalizeText(ws.Cell(r, c).GetString());
+                        if (h.Contains("BRUT") && !h.Contains("TOPLAM"))
+                        {
+                            tahakkukCol = c;
+                            break;
+                        }
+                    }
+                }
+
+                if ((adSoyadCol != -1 || (adCol != -1 && soyadCol != -1) || tcCol != -1) && (tahakkukCol != -1 || netCol != -1))
                 {
                     baslikSatiri = r;
                     break;
@@ -238,7 +283,7 @@ namespace PersonelBildirimiHazirlama
             }
 
             if (baslikSatiri == -1)
-                throw new Exception($"'{Path.GetFileName(dosyaYolu)}' dosyasında uygun başlık satırı (Ad Soyad/TC, Brüt/Tahakkuk, Ele Geçen) bulunamadı.");
+                throw new Exception($"'{Path.GetFileName(dosyaYolu)}' dosyasında uygun başlık satırı (Ad Soyad/TC, Tahakkuk Tutarı, Ele Geçen) bulunamadı.");
 
             for (int r = baslikSatiri + 1; r <= sonSatir; r++)
             {
@@ -257,7 +302,7 @@ namespace PersonelBildirimiHazirlama
                 if (ust.Contains("TOPLAM") || ust.Contains("GENELTOPLAM"))
                     continue;
 
-                decimal brut = brutCol != -1 ? ToDecimal(ws.Cell(r, brutCol)) : 0;
+                decimal tahakkuk = tahakkukCol != -1 ? ToDecimal(ws.Cell(r, tahakkukCol)) : 0;
                 decimal net = netCol != -1 ? ToDecimal(ws.Cell(r, netCol)) : 0;
 
                 string anahtar = !string.IsNullOrWhiteSpace(tc) ? tc : ust;
@@ -265,7 +310,7 @@ namespace PersonelBildirimiHazirlama
                 {
                     Anahtar = anahtar,
                     AdSoyad = adSoyad,
-                    BrutTahakkuk = brut,
+                    TahakkukTutari = tahakkuk,
                     EleGecen = net
                 });
             }
@@ -276,7 +321,7 @@ namespace PersonelBildirimiHazirlama
                 {
                     Anahtar = g.Key,
                     AdSoyad = g.First().AdSoyad,
-                    BrutTahakkuk = g.Sum(x => x.BrutTahakkuk),
+                    TahakkukTutari = g.Sum(x => x.TahakkukTutari),
                     EleGecen = g.Sum(x => x.EleGecen)
                 })
                 .ToList();
