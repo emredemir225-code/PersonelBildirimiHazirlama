@@ -1,0 +1,51 @@
+name: Build and Release Velopack Setup
+
+on:
+  push:
+    tags:
+      - 'v*' # v1.0.0, v1.0.1 gibi bir sürüm etiketi attığınızda otomatik çalışır
+  workflow_dispatch: # İsterseniz Actions sekmesinden elle de başlatabilirsiniz
+
+permissions:
+  contents: write # Releases bölümüne dosya yükleyebilmesi için
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: .NET 8 SDK kur
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Velopack CLI (vpk) kur
+        run: dotnet tool install -g vpk
+
+      - name: Sürüm numarasını al
+        id: get_version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag.StartsWith("v")) {
+            $ver = $tag.Substring(1)
+          } else {
+            $ver = "1.0.0"
+          }
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Projeyi yayınla (Self-Contained)
+        run: dotnet publish -c Release -r win-x64 --self-contained true -o ./publish
+
+      - name: Velopack Setup.exe üret
+        run: vpk pack -u PersonelBildirimiHazirlama -v ${{ steps.get_version.outputs.version }} -p ./publish -e PersonelBildirimiHazirlama.exe -o ./Releases
+
+      - name: GitHub Release oluştur ve Setup dosyasını yükle
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          files: ./Releases/*
+          generate_release_notes: true
