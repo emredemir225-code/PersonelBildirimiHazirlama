@@ -154,7 +154,7 @@ namespace PersonelBildirimiHazirlama
                     for (int i = 0; i < girenSatirSayisi; i++)
                     {
                         int r = girenBaslangicSatir + i;
-                        ws.Cell(r, 1).Value = i < girenler.Count ? i + 1 : null;
+                        ws.Cell(r, 1).Value = i < girenler.Count ? i + 1 : Blank.Value;
                         ws.Range(r, 2, r, 20).Merge();
                         ws.Cell(r, 2).Value = i < girenler.Count ? girenler[i].AdSoyad : "";
                         PersonelTabloSatiriBicimlendir(ws, r);
@@ -174,7 +174,7 @@ namespace PersonelBildirimiHazirlama
                     for (int i = 0; i < cikanSatirSayisi; i++)
                     {
                         int r = cikanBaslangicSatir + i;
-                        ws.Cell(r, 1).Value = i < cikanlar.Count ? i + 1 : null;
+                       ws.Cell(r, 1).Value = i < cikanlar.Count ? i + 1 : Blank.Value;
                         ws.Range(r, 2, r, 20).Merge();
                         ws.Cell(r, 2).Value = i < cikanlar.Count ? cikanlar[i].AdSoyad : "";
                         PersonelTabloSatiriBicimlendir(ws, r);
