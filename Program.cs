@@ -5,18 +5,15 @@ namespace PersonelBildirimiHazirlama
 {
     internal static class Program
     {
-        // GitHub deponuzun adresi (Public repo olmalıdır)
-        private const string GitHubRepoUrl = "https://github.com/emredemir225/PersonelBildirimiHazirlama";
+        private const string GitHubRepoUrl = "https://github.com/emredemir225-code/PersonelBildirimiHazirlama";
 
         [STAThread]
         static void Main()
         {
-            // Velopack kurulum/güncelleme yaşam döngüsü kancalarını başlat (En başta olmalı!)
             VelopackApp.Build().Run();
 
             ApplicationConfiguration.Initialize();
 
-            // Uygulama açıldığında arka planda GitHub güncellemesini kontrol et
             CheckForUpdatesOnStartup();
 
             Application.Run(new Form1());
@@ -28,7 +25,7 @@ namespace PersonelBildirimiHazirlama
             {
                 var mgr = new UpdateManager(new GithubSource(GitHubRepoUrl, null, false));
                 if (!mgr.IsInstalled)
-                    return; // Visual Studio'dan debug yaparken güncelleme kontrolünü atla
+                    return;
 
                 var newVersion = mgr.CheckForUpdatesAsync().GetAwaiter().GetResult();
                 if (newVersion != null)
@@ -47,9 +44,13 @@ namespace PersonelBildirimiHazirlama
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // İnternet yoksa veya GitHub'a ulaşılamazsa programın açılışını engelleme
+                MessageBox.Show(
+                    $"Güncelleme kontrolü sırasında hata oluştu:\n{ex.Message}",
+                    "Güncelleme Uyarısı",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
             }
         }
     }
